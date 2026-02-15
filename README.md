@@ -19,12 +19,29 @@ Async paper trading engine in Rust that consumes live Binance market data, runs 
 ## Quick Start
 
 ```bash
+cd web/app
+npm install
+npm run build
+cd ../..
 cargo run
 ```
 
 Then open:
 
 `http://127.0.0.1:8080`
+
+The Axum server serves the React dashboard from `web/app/dist`.
+
+## Frontend Development
+
+Run the React app with hot-reload during UI iteration:
+
+```bash
+cd web/app
+npm run dev
+```
+
+By default this runs on `http://127.0.0.1:5173`. The included Vite config proxies `/api/*` to `http://127.0.0.1:8080`.
 
 ## CLI / Environment Config
 

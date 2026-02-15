@@ -4,25 +4,25 @@ use axum::{
     Json, Router,
     extract::State,
     response::{
-        Html,
         sse::{Event, KeepAlive, Sse},
     },
-    routing::get,
+    routing::{get, get_service},
 };
 use tokio_stream::{StreamExt, wrappers::BroadcastStream};
+use tower_http::services::{ServeDir, ServeFile};
 
 use crate::web::WebState;
 
 pub fn router(state: WebState) -> Router {
+    let static_assets = get_service(
+        ServeDir::new("web/app/dist").not_found_service(ServeFile::new("web/app/dist/index.html")),
+    );
+
     Router::new()
-        .route("/", get(index))
         .route("/api/state", get(get_state))
         .route("/api/stream", get(stream_state))
+        .fallback_service(static_assets)
         .with_state(state)
-}
-
-async fn index() -> Html<&'static str> {
-    Html(include_str!("../../web/index.html"))
 }
 
 async fn get_state(State(state): State<WebState>) -> Json<crate::types::DashboardState> {
