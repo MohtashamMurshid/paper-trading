@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paper Trading Engine</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: #0b1020;
+        color: #e6edf3;
+      }
+      .wrap {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .card {
+        background: #121a33;
+        border: 1px solid #23304f;
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .label {
+        font-size: 12px;
+        color: #94a3b8;
+      }
+      .value {
+        margin-top: 6px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .ok { color: #34d399; }
+      .bad { color: #f87171; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <h2>Paper Trading Engine Dashboard</h2>
+        <div id="status" class="label">Connecting...</div>
+      </div>
+
+      <div class="grid">
+        <div class="card"><div class="label">Symbol</div><div id="symbol" class="value mono">-</div></div>
+        <div class="card"><div class="label">Last Price</div><div id="last_price" class="value mono">-</div></div>
+        <div class="card"><div class="label">Latest Signal</div><div id="signal" class="value mono">HOLD</div></div>
+        <div class="card"><div class="label">Cash</div><div id="cash" class="value mono">-</div></div>
+        <div class="card"><div class="label">Equity</div><div id="equity" class="value mono">-</div></div>
+        <div class="card"><div class="label">Realized PnL</div><div id="realized" class="value mono">-</div></div>
+        <div class="card"><div class="label">Unrealized PnL</div><div id="unrealized" class="value mono">-</div></div>
+        <div class="card"><div class="label">Position Qty</div><div id="pos_qty" class="value mono">-</div></div>
+        <div class="card"><div class="label">Avg Entry</div><div id="avg_entry" class="value mono">-</div></div>
+      </div>
+
+      <div class="row">
+        <div class="card">
+          <div class="label">Latest Fill</div>
+          <pre id="fill" class="mono">No fills yet.</pre>
+        </div>
+        <div class="card">
+          <div class="label">Updated At</div>
+          <pre id="updated" class="mono">-</pre>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ids = [
+        "symbol", "last_price", "signal", "cash", "equity", "realized", "unrealized",
+        "pos_qty", "avg_entry", "fill", "updated"
+      ];
+      const ui = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
+      const statusEl = document.getElementById("status");
+
+      const fmt = (x) => (x == null ? "-" : String(x));
+      const fmtMoney = (x) => (x == null ? "-" : Number(x).toFixed(4));
+
+      function paint(s) {
+        ui.symbol.textContent = fmt(s.symbol);
+        ui.last_price.textContent = fmtMoney(s.last_price);
+        ui.signal.textContent = fmt(s.latest_signal).toUpperCase();
+        ui.cash.textContent = fmtMoney(s.cash);
+        ui.equity.textContent = fmtMoney(s.equity);
+        ui.realized.textContent = fmtMoney(s.realized_pnl);
+        ui.unrealized.textContent = fmtMoney(s.unrealized_pnl);
+        ui.pos_qty.textContent = fmt(s.position_qty);
+        ui.avg_entry.textContent = fmtMoney(s.average_entry);
+        ui.fill.textContent = s.latest_fill ? JSON.stringify(s.latest_fill, null, 2) : "No fills yet.";
+        ui.updated.textContent = s.updated_at_ms ? new Date(Number(s.updated_at_ms)).toLocaleTimeString() : "-";
+
+        const val = Number(s.unrealized_pnl || 0) + Number(s.realized_pnl || 0);
+        ui.realized.className = "value mono " + (Number(s.realized_pnl || 0) >= 0 ? "ok" : "bad");
+        ui.unrealized.className = "value mono " + (Number(s.unrealized_pnl || 0) >= 0 ? "ok" : "bad");
+        ui.equity.className = "value mono " + (val >= 0 ? "ok" : "bad");
+      }
+
+      function connect() {
+        statusEl.textContent = "Live";
+        const eventSource = new EventSource("/api/stream");
+        eventSource.addEventListener("update", (ev) => {
+          try {
+            paint(JSON.parse(ev.data));
+          } catch (_) {}
+        });
+        eventSource.onerror = () => {
+          statusEl.textContent = "Reconnecting...";
+        };
+      }
+
+      fetch("/api/state")
+        .then((r) => r.json())
+        .then(paint)
+        .finally(connect);
+    </script>
+  </body>
+</html>
